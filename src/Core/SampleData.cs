@@ -30,4 +30,35 @@ public static class SampleData
         Product.Create("P-019", "SKU-019", "Дріт сталевий", "м", 140),
         Product.Create("P-020", "SKU-020", "Вікно металопластикове", "шт", 9)
     ];
+
+    // lab07 Add 1 - переміщення для GroupJoin; не всі товари мають переміщення.
+    public static IReadOnlyList<Movement> Movements() =>
+    [
+        Movement.Create("M-001", "P-001", 80),
+        Movement.Create("M-002", "P-001", -30),
+        Movement.Create("M-003", "P-001", 20),
+        Movement.Create("M-004", "P-004", 1000),
+        Movement.Create("M-005", "P-004", -400),
+        Movement.Create("M-006", "P-006", 150),
+        Movement.Create("M-007", "P-006", -60),
+        Movement.Create("M-008", "P-006", -40),
+        Movement.Create("M-009", "P-006", 100),
+        Movement.Create("M-010", "P-010", -75),
+        Movement.Create("M-011", "P-011", 40),
+        Movement.Create("M-012", "P-016", -13),
+        Movement.Create("M-013", "P-017", -6),
+        Movement.Create("M-014", "P-017", 2),
+        Movement.Create("M-015", "P-020", -3)
+    ];
+
+    // lab07 Add 4 - згенеровані записи для вимірювання часу; сталий seed дає однакові дані за кожного запуску.
+    public static IReadOnlyList<Product> Generate(int count, int seed = 42)
+    {
+        string[] units = ["шт", "м", "т", "мішок"];
+        var random = new Random(seed);
+        return Enumerable.Range(1, count)
+            .Select(i => Product.Create($"G-{i:D6}", $"GEN-{i:D6}", $"Товар {i}",
+                units[random.Next(units.Length)], random.Next(1000)))
+            .ToList();
+    }
 }

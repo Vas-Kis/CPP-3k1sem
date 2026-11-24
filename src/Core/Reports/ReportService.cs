@@ -22,8 +22,8 @@ public static class ReportService
     // lab07 DoD 3 - другий ключ сортування ThenBy(Sku): за однакового залишку порядок не залежить від порядку в джерелі.
     // 2) топ-N зі стабільним порядком
     public static IReadOnlyList<StockLine> TopByQuantity(IEnumerable<Product> source, int n) =>
-        source.OrderByDescending(p => p.Quantity).ThenBy(p => p.Sku, StringComparer.Ordinal)
-            .Take(n)
+        // lab07 Add 2 - перше використання власного TopBy (усередині: OrderByDescending + ThenBy + Take).
+        source.TopBy(p => p.Quantity, p => p.Sku, n)
             .Select(p => new StockLine(p.Sku, p.Name, p.Quantity, p.Unit))
             .ToList();
 
@@ -47,4 +47,36 @@ public static class ReportService
             : (list.Count, list.Sum(p => p.Quantity),
                list.Average(p => p.Quantity), list.Max(p => p.Quantity));
     }
+
+    // lab07 Add 1 - GroupJoin товарів і переміщень за ідентифікатором товару з проєкцією у зведений DTO.
+    // На відміну від Join, товар без переміщень лишається у звіті: його група порожня, а Sum дає 0.
+    public static IReadOnlyList<MovementSummary> MovementsByProduct(
+        IEnumerable<Product> products, IEnumerable<Movement> movements) =>
+        products.GroupJoin(movements,
+                product => product.Id,
+                movement => movement.ProductId,
+                (product, group) => new MovementSummary(product.Sku, product.Name, product.Unit,
+                    group.Count(),
+                    group.Sum(m => Math.Max(m.Delta, 0)),
+                    group.Sum(m => Math.Max(-m.Delta, 0))),
+                StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s.Sku, StringComparer.Ordinal)
+            .ToList();
+
+    // lab07 Add 2 - друге використання TopBy: товари з найбільшою кількістю переміщень.
+    public static IReadOnlyList<MovementSummary> TopByMovements(
+        IEnumerable<Product> products, IEnumerable<Movement> movements, int n) =>
+        MovementsByProduct(products, movements)
+            .TopBy(s => s.Count, s => s.Sku, n)
+            .ToList();
+
+    // lab07 Add 3 - звіт ByUnit у синтаксисі запитів; порівняння читабельності - у README.
+    // Синтаксис запитів не приймає StringComparer, тому тут "шт" і "ШТ" були б різними групами.
+    public static IReadOnlyList<GroupSummary> ByUnitQuery(IEnumerable<Product> source) =>
+        (from product in source
+         group product by product.Unit into g
+         let total = g.Sum(p => p.Quantity)
+         orderby total descending
+         select new GroupSummary(g.Key, g.Count(), total))
+        .ToList();
 }
