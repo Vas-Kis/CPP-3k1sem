@@ -5,7 +5,6 @@ using Core.Reports;
 
 namespace Cli;
 
-// lab07 Add 4 - вимірювання часу звіту report-low на 100 000 записів: без ToList у середині ланцюжка та з ним.
 public static class ReportBenchmark
 {
     private const int RecordCount = 100_000;
@@ -20,18 +19,15 @@ public static class ReportBenchmark
         Func<IReadOnlyList<StockLine>> direct = () => ReportService.LowStock(products, Threshold);
         Func<IReadOnlyList<StockLine>> buffered = () => LowStockBuffered(products, Threshold);
 
-        // Обидва варіанти мають дати однаковий результат, інакше порівнювати час немає сенсу.
         IReadOnlyList<StockLine> report = direct();
         bool same = report.SequenceEqual(buffered());
 
-        // Прогрів: перші виклики містять JIT-компіляцію і спотворили б час.
         for (int i = 0; i < WarmupRuns; i++)
         {
             direct();
             buffered();
         }
 
-        // Варіанти чергуються, щоб сторонні навантаження впливали на обидва однаково.
         var directRuns = new List<(double Ms, long Bytes)>(MeasuredRuns);
         var bufferedRuns = new List<(double Ms, long Bytes)>(MeasuredRuns);
         for (int i = 0; i < MeasuredRuns; i++)
@@ -45,7 +41,6 @@ public static class ReportBenchmark
         Print("з ToList у середині", bufferedRuns);
     }
 
-    // Той самий запит, що й ReportService.LowStock, але з матеріалізацією після кожного кроку.
     private static IReadOnlyList<StockLine> LowStockBuffered(IEnumerable<Product> source, int threshold) =>
         source.Where(p => p.Quantity < threshold)
             .ToList()
@@ -63,7 +58,6 @@ public static class ReportBenchmark
         return (stopwatch.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
-    // Медіана менше за середнє залежить від поодиноких повільних запусків.
     private static void Print(string title, List<(double Ms, long Bytes)> runs)
     {
         var sorted = runs.OrderBy(r => r.Ms).ToList();

@@ -1,6 +1,5 @@
 namespace Core.Domain;
 
-// lab07 Add 1 - друга колекція для з'єднання: переміщення товару (Delta > 0 - прихід, Delta < 0 - видача).
 public sealed class Movement
 {
     public string Id { get; }
