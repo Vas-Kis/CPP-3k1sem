@@ -3,11 +3,42 @@ using Core;
 using Core.Abstractions;
 using Core.Reports;
 using Core.Services;
+using Core.Storage;
+using System.Text.Json;
 
 ICatalogStore store = StoreFactory.Create(args);
 var service = new CatalogService(store);
 
 var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
+
+if (command == "import")
+{
+    string dataPath = args.SkipWhile(a => a != command).Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))
+        ?? Path.Combine(AppContext.BaseDirectory, "data", "import.json");
+
+    // lab08 S5 - Ctrl+C не завершує процес, а скасовує токен (лямбда-обробник події, не async void).
+    using var cts = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
+    // lab08 S5 - таймаут для демонстрації: --timeout=мс (0 - скасування одразу).
+    string? timeout = args.FirstOrDefault(a => a.StartsWith("--timeout=", StringComparison.Ordinal));
+    if (timeout is not null && int.TryParse(timeout["--timeout=".Length..], out int ms))
+        cts.CancelAfter(ms);
+
+    try
+    {
+        // lab08 S5, S7, DoD7 - top-level await замість .Result/.Wait(); ланцюжок токена: Cli -> ImportAsync -> LoadAsync.
+        var added = await service.ImportAsync(new JsonCatalogImporter(), dataPath, cts.Token);
+        Console.WriteLine($"Імпортовано записів: {added}");
+    }
+    // lab08 S5, DoD4 - скасування перехоплюється першим і дає повідомлення, а не стектрейс.
+    catch (OperationCanceledException) { Console.WriteLine("Імпорт скасовано."); }
+    catch (DomainException ex) { Console.WriteLine($"Дані відхилено: {ex.Message}"); }
+    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { Console.WriteLine($"Файл не знайдено: {dataPath}"); }
+    // lab08 S5 - технічна помилка (зіпсований JSON) лишається технічною, без маскування під доменну.
+    catch (JsonException ex) { Console.WriteLine($"Некоректний JSON: {ex.Message}"); }
+    return 0;
+}
 
 if (command == "demo-events")
 {
@@ -51,6 +82,7 @@ switch (command)
     default:
         Console.WriteLine("report-top | report-low | report-groups | report-groups-query | report-sum");
         Console.WriteLine("report-movements | report-active | benchmark | demo-deferred | demo-events");
+        Console.WriteLine("import [шлях] [--timeout=мс]");
         break;
 }
 

@@ -1,3 +1,4 @@
+using Core;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Events;
@@ -76,7 +77,7 @@ public static class EventsDemo
         {
             Console.WriteLine($"Помилка аргументу: {exception.Message}");
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is InvalidOperationException or DomainException)
         {
             Console.WriteLine($"Помилка операції: {exception.Message}");
         }
@@ -89,7 +90,7 @@ public static class EventsDemo
             action();
             Console.WriteLine($" {title}: помилка НЕ спрацювала.");
         }
-        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        catch (Exception exception) when (exception is InvalidOperationException or DomainException or ArgumentException)
         {
             Console.WriteLine($" {title}: {exception.Message}");
         }

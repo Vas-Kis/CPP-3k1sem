@@ -28,7 +28,8 @@ public sealed class Order
             (OrderStatus.Draft, OrderStatus.Confirmed) => OrderStatus.Confirmed,
             (OrderStatus.Draft, OrderStatus.Cancelled) => OrderStatus.Cancelled,
             (OrderStatus.Confirmed, OrderStatus.Cancelled) => OrderStatus.Cancelled,
-            _ => throw new InvalidOperationException(
+            // lab08 S2 - недопустимий перехід стану - бізнес-правило.
+            _ => throw new DomainException(
                 $"Недопустимий перехід замовлення {Id}: {Status} → {targetStatus}")
         };
     }

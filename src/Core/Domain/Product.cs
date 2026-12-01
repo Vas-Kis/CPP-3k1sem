@@ -40,8 +40,9 @@ public void RegisterArrival(int amount)
     if (amount <= 0)
     throw new ArgumentOutOfRangeException(nameof(amount), amount,
     $"Кількість приходу має бути більшою за нуль; отримано {amount}");
+    // lab08 S2 - переповнення залишку - порушення правила, а не поганий аргумент.
     if (amount > int.MaxValue - _quantity)
-    throw new InvalidOperationException(
+    throw new DomainException(
     $"Неможливо зареєструвати прихід {amount} для SKU '{Sku}': залишок {_quantity} перевищить максимальне значення {int.MaxValue}");
     _quantity += amount;
     }
@@ -50,8 +51,9 @@ public void Issue(int amount)
     if (amount <= 0)
     throw new ArgumentOutOfRangeException(nameof(amount), amount,
     $"Кількість видачі має бути більшою за нуль; отримано {amount}");
+    // lab08 S2, DoD5 - аргумент коректний, але правило "не видати більше залишку" порушено.
     if (amount > _quantity)
-    throw new InvalidOperationException(
+    throw new DomainException(
     $"Недостатній залишок для SKU '{Sku}': запитано {amount}, доступно {_quantity}");
     _quantity -= amount;
     }

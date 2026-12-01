@@ -36,7 +36,8 @@ public sealed class Warehouse
             throw new ArgumentNullException(nameof(product), "Товар обов'язковий; отримано <null>");
 
         if (_products.Any(existing => string.Equals(existing.Sku, product.Sku, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException(
+            // lab08 S2 - унікальність SKU у складі - бізнес-правило.
+            throw new DomainException(
                 $"Склад '{Name}' (ID '{Id}') вже містить товар із SKU '{product.Sku}'; SKU має бути унікальним у межах складу");
 
         _products.Add(product);

@@ -52,6 +52,26 @@ public sealed class CatalogService
         return true;
     }
 
+    // lab08 S4, DoD3 - імпортер приходить параметром (ручний DI), токен передається в LoadAsync і перевіряється в циклі.
+    public async Task<int> ImportAsync(ICatalogImporter importer, string path, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(importer);
+
+        var items = await importer.LoadAsync(path, ct);
+        var added = 0;
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            // lab08 S4 - ідемпотентність: повторний імпорт не дублює записи.
+            if (_store.GetById(item.Id) is not null) continue;
+            _store.Add(item);
+            // lab08 S4 - подія тижня 6 для кожного доданого запису.
+            OnChanged(item, CatalogChangeKind.Added, item.Quantity);
+            added++;
+        }
+        return added;
+    }
+
     public IReadOnlyList<Product> All() => _store.List();
 
     public Product? Find(string id) => _store.GetById(id);

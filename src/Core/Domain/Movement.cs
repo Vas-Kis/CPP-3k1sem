@@ -19,8 +19,9 @@ public sealed class Movement
             throw new ArgumentException("Ідентифікатор переміщення обов'язковий", nameof(id));
         if (string.IsNullOrWhiteSpace(productId))
             throw new ArgumentException("Ідентифікатор товару обов'язковий", nameof(productId));
+        // lab08 S2 - варіант "Склад": кількість переміщення не може бути 0.
         if (delta == 0)
-            throw new ArgumentOutOfRangeException(nameof(delta), delta, "Зміна кількості не може дорівнювати нулю");
+            throw new DomainException("Кількість не може бути 0");
 
         return new Movement(id.Trim(), productId.Trim(), delta);
     }

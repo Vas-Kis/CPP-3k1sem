@@ -132,3 +132,53 @@ dotnet run --project src/Cli -f net10.0 -c Release -- benchmark
 Різниця в часі між варіантами (до 5 %) менша за розкид між запусками, тому переваги в швидкості
 не видно: час визначає сортування, яке і так буферизує всі елементи. Проміжні `ToList` виділяють
 на 20 % більше пам'яті (два зайві списки), тому вони тут не потрібні.
+
+## Лабораторна робота 8: async/await, скасування, тести
+
+<!-- lab08 DoD8 - як запустити тести й перевірити скасування. -->
+
+Команда `import` асинхронно читає JSON-список товарів через `JsonCatalogImporter` і додає
+нові записи через `CatalogService.ImportAsync`. Записи з наявним Id пропускаються, тому
+повторний імпорт у те саме сховище додає 0 записів.
+
+```powershell
+dotnet run --project src/Cli -f net10.0 -- import                              # data/import.json, 17 записів
+dotnet run --project src/Cli -f net10.0 -- import data/import-broken.json      # Дані відхилено: Запис 2: ...
+```
+
+### Тести
+
+```powershell
+dotnet test
+```
+
+Проєкт `tests/Core.Tests` (xUnit) посилається лише на Core. Сховище в тестах -
+`InMemoryCatalogStore`; диск використовує тільки тест із тимчасовим файлом, який видаляється у `finally`.
+
+| Тест | Що перевіряє | Очікуваний результат |
+| :--- | :--- | :--- |
+| `Receive_WithNegativeQuantity_Throws_AndKeepsState` | інваріант приходу | `ArgumentOutOfRangeException`, залишок 10 |
+| `Add_RaisesChangedExactlyOnce` | подія `Changed` | одна подія виду `Added` |
+| `Issue_MoreThanStock_ThrowsDomainException_AndKeepsState` | бізнес-правило видачі | `DomainException`, залишок 3 |
+| `LowStock_CountsOnlyBelowThreshold` (2 набори) | звіт дефіциту | 2 позиції для порогу 10, 0 для порогу 1 |
+| `TopByQuantity_IsDeterministic` | другий ключ топ-N | `SKU-BIG`, `SKU-MID` |
+| `ImportAsync_WhenAlreadyCancelled_Throws` | скасування | `OperationCanceledException` |
+| `ImportAsync_WithInvalidRecord_ThrowsDomainException_AndAddsNothing` | поганий запис у файлі | `DomainException` "Запис 2: ...", сховище порожнє |
+
+### Перевірка скасування
+
+```powershell
+dotnet run --project src/Cli -f net10.0 -- import --timeout=0      # Імпорт скасовано.
+```
+
+`--timeout=мс` викликає `cts.CancelAfter(мс)`; значення 0 скасовує одразу. Під час імпорту
+Ctrl+C також скасовує токен (`e.Cancel = true` не дає завершити процес), але файл із 17 записами
+читається за мілісекунди, тому натиснути вчасно можна лише на великому файлі.
+
+### DomainException і ArgumentException
+
+`ArgumentException` означає, що метод отримав некоректний аргумент: наприклад,
+`Product.RegisterArrival(-5)` кидає `ArgumentOutOfRangeException`. `DomainException` означає,
+що аргумент коректний, але порушено бізнес-правило: `Product.Issue(5)` при залишку 3,
+недопустимий перехід стану `Order`, повторний SKU у `Warehouse`, переміщення з кількістю 0.
+Технічні помилки (`FileNotFoundException`, `JsonException`) лишаються технічними.
